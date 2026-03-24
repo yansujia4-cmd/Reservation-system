@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>电子束 (Electron Beam) 预约系统</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 React 和 ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- 引入 Babel 用于在浏览器中编译 JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- 图标组件 (替代 lucide-react) ---
+    const IconUser = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+    const IconCalendar = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>;
+    const IconClock = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+    const IconMessageSquare = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
+    const IconLogOut = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>;
+    const IconCheckCircle = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+    const IconAlertCircle = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>;
+    const IconClipboardList = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>;
+    const IconActivity = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+    const IconShield = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
+    const IconTrash = ({ className }) => <svg xmlns="http://www.w3.org/2000/svg" className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>;
+
+    // 模拟初始的预约数据（预置一条包含反馈的数据以供管理员查看）
+    const initialBookings = [
+      { id: 1, date: new Date().toISOString().split('T')[0], timeSlot: '09:00-10:00', userName: '李四', status: 'booked', feedback: { text: '真空系统似乎抽气有点慢，请留意', status: 'issue', timestamp: new Date().toLocaleString() } },
+      { id: 2, date: new Date().toISOString().split('T')[0], timeSlot: '14:00-15:00', userName: '王五', status: 'booked', feedback: null },
+    ];
+
+    // 固定的1小时时段
+    const TIME_SLOTS = [
+      '08:00-09:00', '09:00-10:00', '10:00-11:00', '11:00-12:00',
+      '13:00-14:00', '14:00-15:00', '15:00-16:00', '16:00-17:00', '17:00-18:00'
+    ];
+
+    function App() {
+      const [user, setUser] = useState(null); // 存储当前用户信息，包含 role 属性 ('user' 或者是 'admin')
+      const [activeTab, setActiveTab] = useState('booking'); 
+      const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+      const [bookings, setBookings] = useState(initialBookings);
+      
+      // 弹窗状态管理
+      const [feedbackModal, setFeedbackModal] = useState({ isOpen: false, bookingId: null });
+      const [feedbackText, setFeedbackText] = useState('');
+      const [deviceStatus, setDeviceStatus] = useState('normal');
+      
+      const [cancelModal, setCancelModal] = useState({ isOpen: false, bookingId: null });
+
+      // 当用户角色改变时，自动切换到对应的默认标签页
+      useEffect(() => {
+        if (user?.role === 'admin') {
+          setActiveTab('admin-booking');
+        } else if (user?.role === 'user') {
+          setActiveTab('booking');
+        }
+      }, [user]);
+
+      // 1. 实名认证登录组件
+      if (!user) {
+        return <LoginScreen onLogin={setUser} />;
+      }
+
+      // 【用户】处理预约逻辑
+      const handleBook = (timeSlot) => {
+        const isBooked = bookings.some(b => b.date === selectedDate && b.timeSlot === timeSlot);
+        if (isBooked) return;
+
+        const newBooking = {
+          id: Date.now(),
+          date: selectedDate,
+          timeSlot,
+          userName: user.realName,
+          status: 'booked',
+          feedback: null
+        };
+        setBookings([...bookings, newBooking]);
+      };
+
+      // 【用户】处理提交反馈
+      const submitFeedback = () => {
+        setBookings(bookings.map(b => {
+          if (b.id === feedbackModal.bookingId) {
+            return { ...b, feedback: { text: feedbackText, status: deviceStatus, timestamp: new Date().toLocaleString() } };
+          }
+          return b;
+        }));
+        setFeedbackModal({ isOpen: false, bookingId: null });
+        setFeedbackText('');
+        setDeviceStatus('normal');
+      };
+
+      // 【管理员】处理取消预约
+      const confirmCancelBooking = () => {
+        setBookings(bookings.filter(b => b.id !== cancelModal.bookingId));
+        setCancelModal({ isOpen: false, bookingId: null });
+      };
+
+      const isAdmin = user.role === 'admin';
+
+      return (
+        <div className="min-h-screen">
+          {/* 顶部导航栏 - 根据身份区分颜色 */}
+          <header className={`shadow-md ${isAdmin ? 'bg-indigo-900' : 'bg-blue-900'} text-white`}>
+            <div className="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <IconActivity className={`w-6 h-6 ${isAdmin ? 'text-indigo-300' : 'text-blue-300'}`} />
+                <h1 className="text-xl font-bold tracking-wide">
+                  电子束 (Electron Beam) 预约系统
+                  {isAdmin && <span className="ml-2 text-xs bg-red-500 px-2 py-0.5 rounded-full uppercase tracking-wider">管理员模式</span>}
+                </h1>
+              </div>
+              <div className="flex items-center gap-4">
+                <span className={`flex items-center gap-2 text-sm px-3 py-1 rounded-full ${isAdmin ? 'bg-indigo-800' : 'bg-blue-800'}`}>
+                  {isAdmin ? <IconShield className="w-4 h-4" /> : <IconUser className="w-4 h-4" />}
+                  {isAdmin ? '管理员' : '已实名'}: {user.realName}
+                </span>
+                <button onClick={() => setUser(null)} className={`${isAdmin ? 'text-indigo-200' : 'text-blue-200'} hover:text-white transition-colors`} title="退出登录">
+                  <IconLogOut className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* 主体内容 */}
+          <main className="max-w-5xl mx-auto px-4 py-8">
+            {/* 标签页切换 */}
+            <div className="flex border-b border-slate-200 mb-8 overflow-x-auto">
+              {!isAdmin && (
+                <>
+                  <button
+                    className={`py-3 px-6 font-medium text-sm flex items-center gap-2 transition-colors whitespace-nowrap ${activeTab === 'booking' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    onClick={() => setActiveTab('booking')}
+                  >
+                    <IconCalendar className="w-4 h-4" /> 设备预约
+                  </button>
+                  <button
+                    className={`py-3 px-6 font-medium text-sm flex items-center gap-2 transition-colors whitespace-nowrap ${activeTab === 'my-records' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    onClick={() => setActiveTab('my-records')}
+                  >
+                    <IconClipboardList className="w-4 h-4" /> 我的预约 & 反馈
+                  </button>
+                </>
+              )}
+              {isAdmin && (
+                <>
+                  <button
+                    className={`py-3 px-6 font-medium text-sm flex items-center gap-2 transition-colors whitespace-nowrap ${activeTab === 'admin-booking' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    onClick={() => setActiveTab('admin-booking')}
+                  >
+                    <IconCalendar className="w-4 h-4" /> 预约排班管理
+                  </button>
+                  <button
+                    className={`py-3 px-6 font-medium text-sm flex items-center gap-2 transition-colors whitespace-nowrap ${activeTab === 'admin-feedback' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-slate-500 hover:text-slate-800'}`}
+                    onClick={() => setActiveTab('admin-feedback')}
+                  >
+                    <IconActivity className="w-4 h-4" /> 设备反馈汇总
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* ========== 用户视图 ========== */}
+
+            {/* 用户：预约面板 */}
+            {activeTab === 'booking' && (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-lg font-bold text-slate-800">选择预约时间</h2>
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm text-slate-500 font-medium">日期:</label>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {TIME_SLOTS.map(slot => {
+                    const bookingInfo = bookings.find(b => b.date === selectedDate && b.timeSlot === slot);
+                    const isBooked = !!bookingInfo;
+                    const isMyBooking = isBooked && bookingInfo.userName === user.realName;
+
+                    return (
+                      <div
+                        key={slot}
+                        onClick={() => !isBooked && handleBook(slot)}
+                        className={`
+                          relative p-4 rounded-xl border-2 transition-all duration-200
+                          ${!isBooked ? 'border-slate-200 hover:border-blue-400 hover:bg-blue-50 cursor-pointer' : ''}
+                          ${isMyBooking ? 'border-green-500 bg-green-50' : ''}
+                          ${isBooked && !isMyBooking ? 'border-slate-100 bg-slate-100 opacity-60 cursor-not-allowed' : ''}
+                        `}
+                      >
+                        <div className="flex items-center gap-2 text-slate-700 font-semibold mb-2">
+                          <IconClock className="w-4 h-4" />
+                          {slot}
+                        </div>
+                        <div className="text-sm">
+                          {!isBooked && <span className="text-blue-600 font-medium">可预约</span>}
+                          {isMyBooking && <span className="text-green-600 font-medium">您已预约</span>}
+                          {isBooked && !isMyBooking && <span className="text-slate-500">已被 {bookingInfo.userName} 预约</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 用户：我的记录与反馈面板 */}
+            {activeTab === 'my-records' && (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <h2 className="text-lg font-bold text-slate-800 mb-6">我的使用记录</h2>
+                
+                <div className="space-y-4">
+                  {bookings.filter(b => b.userName === user.realName).length === 0 ? (
+                    <div className="text-center py-10 text-slate-400">暂无预约记录</div>
+                  ) : (
+                    bookings.filter(b => b.userName === user.realName).sort((a,b) => new Date(b.date) - new Date(a.date)).map(booking => (
+                      <div key={booking.id} className="flex flex-col md:flex-row items-start md:items-center justify-between p-4 border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
+                        <div className="mb-4 md:mb-0">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded">电子束</span>
+                            <span className="font-semibold text-slate-800">{booking.date}</span>
+                            <span className="text-slate-600">{booking.timeSlot}</span>
+                          </div>
+                          {booking.feedback ? (
+                            <div className="mt-2 flex items-start gap-2 text-sm text-slate-600 bg-white p-3 rounded-lg border border-slate-100">
+                              {booking.feedback.status === 'normal' ? <IconCheckCircle className="w-4 h-4 text-green-500 mt-0.5" /> : <IconAlertCircle className="w-4 h-4 text-red-500 mt-0.5" />}
+                              <div>
+                                <p className="font-medium text-slate-800">
+                                  设备状态: {booking.feedback.status === 'normal' ? '正常' : '异常/需维护'}
+                                </p>
+                                <p className="mt-1">"{booking.feedback.text}"</p>
+                                <p className="text-xs text-slate-400 mt-1">{booking.feedback.timestamp}</p>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-500 mt-1">尚未填写使用反馈</p>
+                          )}
+                        </div>
+                        
+                        {!booking.feedback && (
+                          <button
+                            onClick={() => setFeedbackModal({ isOpen: true, bookingId: booking.id })}
+                            className="flex items-center gap-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-4 py-2 rounded-lg font-medium text-sm transition-colors"
+                          >
+                            <IconMessageSquare className="w-4 h-4" /> 添加使用反馈
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ========== 管理员视图 ========== */}
+
+            {/* 管理员：全局排班管理 */}
+            {activeTab === 'admin-booking' && (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-800">全局排班管理</h2>
+                    <p className="text-sm text-slate-500 mt-1">您可以查看所有人预约情况并拥有取消权限</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm text-slate-500 font-medium">查看日期:</label>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {TIME_SLOTS.map(slot => {
+                    const bookingInfo = bookings.find(b => b.date === selectedDate && b.timeSlot === slot);
+                    const isBooked = !!bookingInfo;
+
+                    return (
+                      <div
+                        key={slot}
+                        className={`
+                          relative p-4 rounded-xl border-2 transition-all duration-200
+                          ${!isBooked ? 'border-slate-200 bg-slate-50 opacity-60' : 'border-indigo-100 bg-indigo-50 shadow-sm'}
+                        `}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2 text-slate-700 font-semibold">
+                            <IconClock className="w-4 h-4" />
+                            {slot}
+                          </div>
+                          {isBooked && (
+                            <button 
+                              onClick={() => setCancelModal({ isOpen: true, bookingId: bookingInfo.id })}
+                              className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                              title="强制取消此预约"
+                            >
+                              <IconTrash className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-sm">
+                          {!isBooked && <span className="text-slate-400">无人预约</span>}
+                          {isBooked && (
+                            <div className="flex items-center gap-2 mt-2 bg-white px-3 py-2 rounded-lg border border-indigo-100">
+                              <IconUser className="w-4 h-4 text-indigo-400" />
+                              <span className="font-medium text-indigo-700">{bookingInfo.userName}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 管理员：设备反馈汇总 */}
+            {activeTab === 'admin-feedback' && (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <h2 className="text-lg font-bold text-slate-800 mb-6">全部设备使用反馈</h2>
+                
+                <div className="space-y-4">
+                  {bookings.filter(b => b.feedback).length === 0 ? (
+                    <div className="text-center py-10 text-slate-400">暂无任何反馈记录</div>
+                  ) : (
+                    bookings.filter(b => b.feedback)
+                      .sort((a,b) => new Date(b.date) - new Date(a.date))
+                      .map(booking => (
+                      <div key={booking.id} className={`p-4 border rounded-xl ${booking.feedback.status === 'issue' ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
+                        <div className="flex flex-col md:flex-row justify-between mb-3 gap-2">
+                          <div className="flex items-center gap-3">
+                            <span className="font-semibold text-slate-800">{booking.date} {booking.timeSlot}</span>
+                            <span className="bg-white border border-slate-200 text-slate-600 text-xs px-2 py-1 rounded-md flex items-center gap-1">
+                              <IconUser className="w-3 h-3" /> {booking.userName}
+                            </span>
+                          </div>
+                          <span className="text-xs text-slate-400 font-mono">{booking.feedback.timestamp}</span>
+                        </div>
+                        
+                        <div className="flex items-start gap-2 text-sm bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                          {booking.feedback.status === 'normal' ? <IconCheckCircle className="w-5 h-5 text-green-500 mt-0.5" /> : <IconAlertCircle className="w-5 h-5 text-red-500 mt-0.5" />}
+                          <div>
+                            <p className="font-medium text-slate-800">
+                              状态: {booking.feedback.status === 'normal' ? <span className="text-green-600">运行正常</span> : <span className="text-red-600 font-bold">异常/需维护</span>}
+                            </p>
+                            <p className="mt-2 text-slate-600">反馈内容: "{booking.feedback.text}"</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* ========== 共用弹窗 ========== */}
+
+          {/* 用户：填写反馈弹窗 */}
+          {feedbackModal.isOpen && (
+            <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+                <h3 className="text-xl font-bold text-slate-800 mb-4">电子束 - 使用后反馈</h3>
+                
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-slate-700 mb-2">设备运行状态</label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="status"
+                        value="normal"
+                        checked={deviceStatus === 'normal'}
+                        onChange={(e) => setDeviceStatus(e.target.value)}
+                        className="text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm">正常运行</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="status"
+                        value="issue"
+                        checked={deviceStatus === 'issue'}
+                        onChange={(e) => setDeviceStatus(e.target.value)}
+                        className="text-red-600 focus:ring-red-500"
+                      />
+                      <span className="text-sm text-red-600">异常/需维护</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-slate-700 mb-2">详细使用情况/故障描述</label>
+                  <textarea
+                    rows="4"
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder="请输入您在使用过程中的体验，或详细描述遇到的问题..."
+                    className="w-full border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
+                  ></textarea>
+                </div>
+
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setFeedbackModal({ isOpen: false, bookingId: null })}
+                    className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                  >
+                    取消
+                  </button>
+                  <button
+                    onClick={submitFeedback}
+                    disabled={!feedbackText.trim()}
+                    className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 rounded-lg transition-colors"
+                  >
+                    提交反馈
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 管理员：确认取消预约的弹窗 */}
+          {cancelModal.isOpen && (
+            <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+              <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
+                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <IconAlertCircle className="w-6 h-6 text-red-600" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 mb-2">强制取消预约</h3>
+                <p className="text-sm text-slate-500 mb-6">
+                  您确定要取消此用户的预约记录吗？该操作不可撤销。
+                </p>
+                <div className="flex justify-center gap-3">
+                  <button
+                    onClick={() => setCancelModal({ isOpen: false, bookingId: null })}
+                    className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors w-full"
+                  >
+                    暂不取消
+                  </button>
+                  <button
+                    onClick={confirmCancelBooking}
+                    className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors w-full"
+                  >
+                    确认删除
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 独立的认证登录页面 (合并了用户登录和管理员登录)
+    function LoginScreen({ onLogin }) {
+      const [isAdminLogin, setIsAdminLogin] = useState(false);
+      const [nameInput, setNameInput] = useState('');
+      const [idInput, setIdInput] = useState('');
+      const [error, setError] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        setError('');
+
+        if (isAdminLogin) {
+          // 管理员校验逻辑
+          if (nameInput.trim() === 'admin' && idInput.trim() === '123456') {
+            onLogin({ realName: '超级管理员', role: 'admin' });
+          } else {
+            setError('管理员账号或密码错误 (默认: admin / 123456)');
+          }
+        } else {
+          // 普通用户校验逻辑
+          if (!nameInput.trim() || !idInput.trim()) {
+            setError('姓名和证件号码不能为空');
+            return;
+          }
+          if (idInput.length < 6) {
+            setError('请输入有效的证件号码(不少于6位)');
+            return;
+          }
+          onLogin({ realName: nameInput, role: 'user' });
+        }
+      };
+
+      // 切换模式时清空输入框和错误
+      const toggleMode = () => {
+        setIsAdminLogin(!isAdminLogin);
+        setNameInput('');
+        setIdInput('');
+        setError('');
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+          <div className="bg-white max-w-md w-full rounded-2xl shadow-xl overflow-hidden relative">
+            
+            {/* 模式切换按钮 */}
+            <button 
+              onClick={toggleMode}
+              className="absolute top-4 right-4 text-xs font-medium text-white/80 hover:text-white bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full backdrop-blur-sm transition-all z-10"
+            >
+              {isAdminLogin ? '切换用户登录' : '管理员入口'}
+            </button>
+
+            <div className={`${isAdminLogin ? 'bg-indigo-900' : 'bg-blue-900'} px-6 py-10 text-center transition-colors duration-300`}>
+              {isAdminLogin ? (
+                <IconShield className="w-12 h-12 text-indigo-300 mx-auto mb-3" />
+              ) : (
+                <IconActivity className="w-12 h-12 text-blue-300 mx-auto mb-3" />
+              )}
+              <h1 className="text-2xl font-bold text-white">
+                电子束预约系统 {isAdminLogin && <span className="text-indigo-300 text-lg">· 管理后台</span>}
+              </h1>
+              <p className="text-blue-200 mt-2 text-sm">
+                {isAdminLogin ? '请输入管理员专属口令' : '根据管理要求，请先进行实名认证'}
+              </p>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="p-6 md:p-8">
+              {error && (
+                <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg flex items-center gap-2">
+                  <IconAlertCircle className="w-4 h-4" />
+                  {error}
+                </div>
+              )}
+              
+              <div className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    {isAdminLogin ? '管理员账号' : '真实姓名'}
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <IconUser className="h-5 w-5 text-slate-400" />
+                    </div>
+                    <input
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      className={`block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 outline-none transition-shadow ${isAdminLogin ? 'focus:ring-indigo-500 focus:border-indigo-500' : 'focus:ring-blue-500 focus:border-blue-500'}`}
+                      placeholder={isAdminLogin ? '输入账号 (如: admin)' : '请输入您的真实姓名'}
+                    />
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    {isAdminLogin ? '管理密码' : '身份证号 / 工号'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={isAdminLogin ? 'password' : 'text'}
+                      value={idInput}
+                      onChange={(e) => setIdInput(e.target.value)}
+                      className={`block w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 outline-none transition-shadow ${isAdminLogin ? 'focus:ring-indigo-500 focus:border-indigo-500' : 'focus:ring-blue-500 focus:border-blue-500'}`}
+                      placeholder={isAdminLogin ? '输入密码 (如: 123456)' : '请输入用于认证的证件号'}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className={`w-full mt-8 text-white font-medium py-2.5 rounded-xl transition-colors shadow-sm ${isAdminLogin ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+              >
+                {isAdminLogin ? '登录管理后台' : '实名认证并登录'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // 渲染应用
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
